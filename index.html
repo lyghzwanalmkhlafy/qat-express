@@ -1,0 +1,1011 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Qat Express</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;900&display=swap" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <style>
+        body { font-family: 'Cairo', sans-serif; }
+    </style>
+</head>
+<body class="bg-slate-100 text-slate-800 m-0 p-0">
+
+    <div id="connection-status" class="hidden fixed top-0 inset-x-0 z-[100] bg-amber-50 border-b border-amber-300 text-amber-950 px-3 py-2 text-xs shadow-md">
+        <div class="max-w-md mx-auto flex items-center gap-2">
+            <span id="connection-message" class="flex-1">جاري الاتصال بقاعدة البيانات...</span>
+            <button id="retry-connection" type="button" onclick="retryCloudConnection()" class="hidden bg-emerald-700 text-white px-3 py-1.5 rounded-lg font-bold">إعادة المحاولة</button>
+        </div>
+    </div>
+    <div id="app" class="max-w-md mx-auto bg-white min-h-screen shadow-xl flex flex-col relative overflow-hidden"></div>
+
+    <div id="media-viewer-modal" class="hidden fixed inset-0 bg-black/95 z-50 flex flex-col justify-between p-4">
+        <div class="flex justify-between items-center text-white">
+            <span id="viewer-title" class="text-sm font-bold">Qat Express</span>
+            <button onclick="closeMediaViewer()" class="w-9 h-9 bg-white/15 rounded-full flex items-center justify-center text-lg">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+        </div>
+        <div id="viewer-body" class="flex-1 flex items-center justify-center overflow-hidden my-4"></div>
+        <div class="flex gap-3">
+            <a id="download-media-btn" href="" download="qat-express-media" target="_blank" class="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white py-3 rounded-xl font-bold text-center text-sm shadow-lg">
+                <i class="fa-solid fa-download ml-1"></i> حفظ في المعرض
+            </a>
+            <button onclick="closeMediaViewer()" class="bg-white/15 text-white px-5 py-3 rounded-xl font-bold text-sm">إغلاق</button>
+        </div>
+    </div>
+
+    <div id="order-modal" class="hidden fixed inset-0 bg-black/60 z-40 flex items-end sm:items-center justify-center">
+        <div class="bg-white w-full max-w-md rounded-t-3xl sm:rounded-3xl max-h-[92vh] overflow-y-auto p-5 shadow-2xl space-y-4">
+            <div class="flex justify-between items-center border-b pb-3 sticky top-0 bg-white z-10">
+                <h2 class="font-black text-base text-emerald-900"><i class="fa-solid fa-bag-shopping ml-1"></i> شراء هذا المنتج</h2>
+                <button onclick="closeOrderModal()" class="w-8 h-8 bg-slate-100 rounded-full text-slate-600 flex items-center justify-center">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1">أولاً / الاسم *</label>
+                <input type="text" id="cust-name" oninput="validateOrderForm()" placeholder="اكتب اسمك هنا..." class="w-full p-3 border border-slate-300 rounded-xl text-sm outline-none focus:ring-2 focus:ring-emerald-600">
+            </div>
+
+            <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1">ثانياً / رقم الجوال *</label>
+                <input type="tel" id="cust-phone" oninput="validateOrderForm()" placeholder="مثال: 777000000" class="w-full p-3 border border-slate-300 rounded-xl text-sm outline-none focus:ring-2 focus:ring-emerald-600">
+            </div>
+
+            <div class="space-y-2 bg-slate-50 p-3 rounded-2xl border border-slate-200">
+                <label class="block text-xs font-bold text-slate-700">ثالثاً / عنوان الاستلام *</label>
+                <select id="cust-district" onchange="handleDistrictChange()" class="w-full p-3 bg-white border border-slate-300 rounded-xl text-sm outline-none focus:ring-2 focus:ring-emerald-600">
+                    <option value="">-- اختر الحي --</option>
+                    <option value="شارع جمال">شارع جمال</option>
+                    <option value="الحوبان">الحوبان</option>
+                    <option value="المسبح">المسبح</option>
+                    <option value="التحرير الأعلى / الأسفل">التحرير الأعلى / الأسفل</option>
+                    <option value="صينة">صينة</option>
+                    <option value="الروضة">الروضة</option>
+                    <option value="ثعبات">ثعبات</option>
+                    <option value="عصيفرة">عصيفرة</option>
+                    <option value="بئر باشا">بئر باشا</option>
+                    <option value="وادي القاضي">وادي القاضي</option>
+                    <option value="manual">✍️ كتابة العنوان يدوياً...</option>
+                </select>
+
+                <div id="manual-address-box" class="hidden">
+                    <input type="text" id="cust-manual-address" oninput="validateOrderForm()" placeholder="اكتب العنوان تفصيلياً..." class="w-full p-3 bg-white border border-emerald-400 rounded-xl text-sm outline-none focus:ring-2 focus:ring-emerald-600">
+                </div>
+
+                <div class="pt-1">
+                    <button type="button" onclick="attachGPS()" class="w-full py-2.5 px-3 rounded-xl border-2 border-dashed border-emerald-600 bg-emerald-50 hover:bg-emerald-100 text-emerald-900 font-bold text-xs flex items-center justify-center gap-2 transition">
+                        <i class="fa-solid fa-location-crosshairs text-base text-emerald-700"></i>
+                        <span id="gps-btn-text">إرفاق موقعي GPS (اختياري)</span>
+                    </button>
+                    <p id="gps-status" class="text-[11px] text-emerald-700 mt-1 hidden text-center font-semibold"></p>
+                </div>
+            </div>
+
+            <div class="bg-emerald-50/70 p-3.5 rounded-2xl border border-emerald-200 space-y-3">
+                <div class="text-xs font-bold text-emerald-900">رابعاً / تفاصيل المنتج والدكان:</div>
+                <div class="flex items-center gap-3 bg-white p-2.5 rounded-xl border border-emerald-100">
+                    <div onclick="openModalProductMedia()" class="relative w-16 h-16 shrink-0 cursor-pointer">
+                        <img id="modal-prod-img" src="" class="w-16 h-16 object-cover rounded-lg border">
+                        <span class="absolute bottom-1 left-1 bg-black/65 text-white text-[9px] px-1 rounded"><i class="fa-solid fa-expand"></i></span>
+                    </div>
+                    <div class="text-xs space-y-0.5 flex-1">
+                        <div class="font-black text-slate-800 text-sm" id="modal-prod-name"></div>
+                        <div class="text-slate-600">رقم المنتج: <b id="modal-prod-code" class="text-emerald-800"></b></div>
+                        <div class="text-slate-600">النوع: <b id="modal-prod-type"></b></div>
+                        <div class="text-slate-600">سعر الوحدة: <b id="modal-prod-unit-price" class="text-emerald-700"></b> ر.ي</div>
+                    </div>
+                </div>
+
+                <div class="bg-white p-2.5 rounded-xl border border-slate-200 text-xs space-y-1 text-slate-700">
+                    <div><i class="fa-solid fa-store text-emerald-700 ml-1"></i> اسم الدكان: <b id="modal-shop-name"></b></div>
+                    <div><i class="fa-solid fa-map-pin text-emerald-700 ml-1"></i> عنوان الدكان: <b id="modal-shop-address"></b></div>
+                    <div><i class="fa-solid fa-phone text-emerald-700 ml-1"></i> جوال صاحب الدكان: <b id="modal-shop-phone" dir="ltr"></b></div>
+                </div>
+
+                <div class="flex justify-between items-center bg-white p-3 rounded-xl border border-emerald-200">
+                    <div class="flex items-center gap-3">
+                        <button type="button" onclick="changeOrderQty(1)" class="w-9 h-9 bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl font-black text-lg flex items-center justify-center shadow">+</button>
+                        <span id="modal-qty" class="font-black text-base w-6 text-center">1</span>
+                        <button type="button" onclick="changeOrderQty(-1)" class="w-9 h-9 bg-slate-200 hover:bg-slate-300 text-slate-800 rounded-xl font-black text-lg flex items-center justify-center">-</button>
+                    </div>
+                    <div class="text-left">
+                        <span class="text-[11px] text-slate-500 block">إجمالي المبلغ</span>
+                        <span class="font-black text-lg text-emerald-800"><span id="modal-total-price">0</span> <small class="text-xs">ر.ي</small></span>
+                    </div>
+                </div>
+            </div>
+
+            <div>
+                <button type="button" id="submit-order-btn" onclick="submitAndSendWhatsApp()" disabled class="w-full py-3.5 rounded-2xl font-black text-sm text-white bg-slate-300 cursor-not-allowed transition flex items-center justify-center gap-2 shadow-lg">
+                    <i class="fa-brands fa-whatsapp text-xl"></i>
+                    <span>خامساً / إرسال الطلب عبر واتساب</span>
+                </button>
+                <p class="text-[11px] text-slate-500 text-center mt-2">سيتم تجهيز ملف PDF خفيف وتحويلك مباشرة لواتساب البائع للاتفاق على الدفع والتوصيل.</p>
+            </div>
+        </div>
+    </div>
+
+    <div id="pdf-template" style="display:none; direction:rtl; font-family:'Cairo',sans-serif; padding:18px; background:#fff; color:#1e293b;">
+        <div style="border:2px solid #065f46; border-radius:12px; padding:14px;">
+            <div style="background:#064e3b; color:#fff; padding:10px; border-radius:8px; text-align:center; margin-bottom:12px;">
+                <h2 style="margin:0; font-size:18px;">Qat Express</h2>
+                <p style="margin:3px 0 0; font-size:11px; color:#a7f3d0;">فاتورة طلب مباشر</p>
+            </div>
+            <div style="font-size:12px; line-height:1.8;">
+                <p><strong>التاريخ والوقت:</strong> <span id="pdf-date"></span></p>
+                <hr style="border:0; border-top:1px solid #cbd5e1; margin:6px 0;">
+                <p><strong>اسم المشتري:</strong> <span id="pdf-cust-name"></span></p>
+                <p><strong>رقم الجوال:</strong> <span id="pdf-cust-phone"></span></p>
+                <p><strong>عنوان الاستلام:</strong> <span id="pdf-cust-address"></span></p>
+                <p><strong>موقع GPS:</strong> <span id="pdf-cust-gps"></span></p>
+                <hr style="border:0; border-top:1px solid #cbd5e1; margin:6px 0;">
+                <p><strong>الدكان البائع:</strong> <span id="pdf-shop-name"></span> (<span id="pdf-shop-address"></span>)</p>
+                <p><strong>رقم المنتج:</strong> <span id="pdf-prod-code"></span></p>
+                <p><strong>المنتج والنوع:</strong> <span id="pdf-prod-name"></span> - <span id="pdf-prod-type"></span></p>
+                <p><strong>سعر الوحدة:</strong> <span id="pdf-unit-price"></span> ر.ي | <strong>الكمية:</strong> <span id="pdf-qty"></span></p>
+                <div style="background:#ecfdf5; border:1px solid #10b981; padding:8px; border-radius:8px; margin-top:8px; text-align:center;">
+                    <strong style="font-size:15px; color:#065f46;">المبلغ الإجمالي: <span id="pdf-total"></span> ريال يمني</strong>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const SUPABASE_URL = "https://oxdxegiyeffkrwpziylp.supabase.co";
+        const SUPABASE_ANON_KEY = "sb_publishable_nvZMP-Pg3KXgUWw_3QQV5A_A8otJTz8";
+        const MEDIA_BUCKET = 'qat-media';
+        let sb = null, realtimeChannel = null, cloudReady = false, cloudConnecting = false;
+
+        function setConnectionState(state, message = '') {
+            const bar = document.getElementById('connection-status');
+            const label = document.getElementById('connection-message');
+            const retry = document.getElementById('retry-connection');
+            if (!bar || !label || !retry) return;
+            if (state === 'connected') { bar.classList.add('hidden'); return; }
+            bar.classList.remove('hidden');
+            label.textContent = message || (state === 'loading' ? 'جاري الاتصال بقاعدة البيانات...' : 'تعذر الاتصال بقاعدة البيانات.');
+            retry.classList.toggle('hidden', state !== 'error');
+        }
+        function loadSupabaseLibrary() {
+            if (window.supabase?.createClient) return Promise.resolve();
+            const urls = ['https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js','https://unpkg.com/@supabase/supabase-js@2/dist/umd/supabase.js'];
+            return new Promise((resolve,reject) => {
+                let index=0;
+                const next=()=>{
+                    if(window.supabase?.createClient) return resolve();
+                    if(index>=urls.length) return reject(new Error('تعذر تحميل مكتبة Supabase من مصادر CDN الاحتياطية.'));
+                    const script=document.createElement('script'); script.src=urls[index++]; script.async=true;
+                    script.onload=()=>window.supabase?.createClient?resolve():next(); script.onerror=next; document.head.appendChild(script);
+                }; next();
+            });
+        }
+        function normalizeShop(row, profiles=[]) {
+            const profile=profiles.find(x=>x.id===row.seller_id)||{};
+            return {id:row.id,sellerId:row.seller_id,ownerName:profile.name||'',phone:row.whatsapp_phone||profile.phone||'',shopName:row.name||'',address:row.address||'',status:row.status==='approved'?'approved':row.status==='frozen'?'frozen':row.status==='deleted'?'deleted':'pending',coverImg:row.cover_img||'',pin:'',whatsappPhone:row.whatsapp_phone||''};
+        }
+        function normalizeProduct(row) {
+            const description=row.description||''; const codeMatch=description.match(/(?:رمز المنتج|الكود)\s*[:：]\s*([^|]+)/i);
+            return {id:row.id,shopId:row.shop_id,name:row.name||'',code:codeMatch?codeMatch[1].trim():String(row.id).slice(0,8).toUpperCase(),type:row.category||'',price:Number(row.price||0),unit:row.unit||'',qty:Number(row.qty||0),status:row.status==='approved'?'active':row.status,img1:row.image||'',img2:row.image2||row.image||'',videoUrl:row.video_url||'',videoDuration:15,description};
+        }
+        function normalizeOrder(row,items=[]) {
+            const item=items.find(x=>x.order_id===row.id)||{};
+            const status=['shop_confirmed','delivering','completed'].includes(row.status)?'sold':row.status==='rejected'?'rejected':'incoming';
+            return {id:row.id,orderCode:row.order_code,shopId:row.shop_id,buyerName:row.buyer_name||'',buyerPhone:row.buyer_phone||'',address:row.address||'',productId:item.product_id||null,productCode:item.product_id?String(item.product_id).slice(0,8).toUpperCase():'—',productName:item.name||'طلب منتج',productType:'',unit:item.unit||'',qty:Number(item.qty||1),total:Number(row.total||0),status,createdAt:row.created_at||'',buyerId:row.buyer_id||null};
+        }
+        function requireCloud(){if(!sb||!cloudReady)throw new Error('الاتصال بقاعدة البيانات غير متاح. اضغط إعادة المحاولة ثم أعد تنفيذ العملية.');}
+        function checkDbError(result){if(result?.error)throw result.error;return result?.data;}
+        function toE164(phone){let p=String(phone).replace(/[\s()-]/g,'');if(p.startsWith('+'))return p;if(p.startsWith('967'))return '+'+p;if(p.startsWith('0'))p=p.slice(1);return '+967'+p;}
+        async function retryCloudConnection(){await initCloudSync(true);}
+        async function initCloudSync(force=false){
+            if(cloudConnecting||(cloudReady&&!force))return;
+            cloudConnecting=true;setConnectionState('loading','جاري الاتصال بمشروع Qat Express وتحميل بيانات السوق...');
+            try{
+                await loadSupabaseLibrary();
+                if(!sb)sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
+                const authState=await sb.auth.getUser(); const signedIn=!!authState.data.user;
+                const [shopsRes,productsRes]=await Promise.all([sb.from('shops').select('*'),sb.from('products').select('*')]);
+                for(const r of [shopsRes,productsRes])if(r.error)throw r.error;
+                let profiles=[], orders=[], items=[];
+                if(signedIn){
+                    const [pr,or,ir]=await Promise.all([sb.from('profiles').select('id,name,phone,role'),sb.from('orders').select('*').order('created_at',{ascending:false}),sb.from('order_items').select('*')]);
+                    if(pr.error)console.warn('Profiles are not readable in this session:',pr.error.message); else profiles=pr.data||[];
+                    if(or.error)console.warn('Orders are not readable in this session:',or.error.message); else orders=or.data||[];
+                    if(ir.error)console.warn('Order items are not readable in this session:',ir.error.message); else items=ir.data||[];
+                }
+                appState.shops=(shopsRes.data||[]).map(x=>normalizeShop(x,profiles)).filter(x=>x.status!=='deleted');
+                appState.products=(productsRes.data||[]).map(normalizeProduct).filter(x=>x.status!=='rejected');
+                appState.orders=orders.map(x=>normalizeOrder(x,items));
+                cloudReady=true;setConnectionState('connected');render();
+                if(realtimeChannel)await sb.removeChannel(realtimeChannel);
+                realtimeChannel=sb.channel('qat-express-realtime')
+                    .on('postgres_changes',{event:'*',schema:'public',table:'shops'},refreshCloudData)
+                    .on('postgres_changes',{event:'*',schema:'public',table:'profiles'},refreshCloudData)
+                    .on('postgres_changes',{event:'*',schema:'public',table:'products'},refreshCloudData)
+                    .on('postgres_changes',{event:'*',schema:'public',table:'orders'},refreshCloudData)
+                    .on('postgres_changes',{event:'*',schema:'public',table:'order_items'},refreshCloudData)
+                    .subscribe(status=>{if(status==='CHANNEL_ERROR'||status==='TIMED_OUT')setConnectionState('error','انقطع التحديث المباشر. اضغط إعادة المحاولة.');});
+            }catch(e){cloudReady=false;setConnectionState('error','تعذر الاتصال بقاعدة البيانات: '+(e?.message||'خطأ غير معروف'));console.error('Qat Express cloud connection:',e);}
+            finally{cloudConnecting=false;}
+        }
+        async function refreshCloudData(){
+            if(!sb)return;
+            try{
+                const authState=await sb.auth.getUser();const signedIn=!!authState.data.user;
+                const [a,c]=await Promise.all([sb.from('shops').select('*'),sb.from('products').select('*')]);for(const r of [a,c])if(r.error)throw r.error;
+                let profiles=[],orders=[],items=[];if(signedIn){const [b,d,e]=await Promise.all([sb.from('profiles').select('id,name,phone,role'),sb.from('orders').select('*').order('created_at',{ascending:false}),sb.from('order_items').select('*')]);if(!b.error)profiles=b.data||[];if(!d.error)orders=d.data||[];if(!e.error)items=e.data||[];}
+                appState.shops=(a.data||[]).map(x=>normalizeShop(x,profiles)).filter(x=>x.status!=='deleted');appState.products=(c.data||[]).map(normalizeProduct).filter(x=>x.status!=='rejected');appState.orders=orders.map(x=>normalizeOrder(x,items));cloudReady=true;setConnectionState('connected');render();
+            }catch(e){console.warn('Realtime refresh failed:',e);setConnectionState('error','تعذر تحديث البيانات المباشر: '+(e.message||'خطأ اتصال'));}
+        }
+        async function uploadMedia(file,folder){
+            requireCloud();if(!file)throw new Error('ملف الوسائط غير موجود.');
+            const ext=(file.name?.split('.').pop()||(file.type.startsWith('video/')?'mp4':'jpg')).toLowerCase().replace(/[^a-z0-9]/g,'')||'bin';
+            const authUser=(await sb.auth.getUser()).data.user;if(!authUser)throw new Error('يجب تسجيل الدخول قبل رفع الوسائط.');const path=`${authUser.id}/${folder}/${crypto.randomUUID()}.${ext}`;
+            const {data,error}=await sb.storage.from(MEDIA_BUCKET).upload(path,file,{contentType:file.type||'application/octet-stream',upsert:false});if(error)throw error;
+            return sb.storage.from(MEDIA_BUCKET).getPublicUrl(data.path).data.publicUrl;
+        }
+
+        let appState = {
+            view: 'market',
+            searchQuery: '',
+            selectedShopFilter: 'all',
+            sellerTab: 'products',
+            adminTab: 'shops',
+            showAddProductModal: false,
+            editingProductId: null,
+            currentUser: null,
+            pendingSellerDraft: null,
+            generatedOtp: '',
+            draftMedia: { img1: '', img2: '', videoUrl: '', videoDuration: 0, img1File: null, img2File: null, videoFile: null },
+            shops: [],
+            products: [],
+            orders: []
+        };
+
+        let selectedOrderProduct = null;
+        let orderQty = 1;
+        let customerGPSLink = "";
+
+
+        async function logoutAndReturn() {
+            try { if (sb) await sb.auth.signOut(); } catch (e) { console.warn('Sign out:', e); }
+            appState.currentUser = null; appState.view = 'market';
+            if (sb && cloudReady) await refreshCloudData();
+            render();
+        }
+
+        function render() {
+            const app = document.getElementById('app');
+            if (!app) return;
+            if (appState.view === 'market') app.innerHTML = renderBuyerMarket();
+            else if (appState.view === 'auth') app.innerHTML = renderAuthScreen();
+            else if (appState.view === 'seller_otp') app.innerHTML = renderSellerOtpScreen();
+            else if (appState.view === 'seller_pending') app.innerHTML = renderSellerPendingScreen();
+            else if (appState.view === 'seller') app.innerHTML = renderSellerDashboard();
+            else if (appState.view === 'admin') app.innerHTML = renderAdminDashboard();
+        }
+
+        function renderBuyerMarket() {
+            const approvedShops = appState.shops.filter(s => s.status === 'approved');
+            const matchingShops = approvedShops.filter(s => (s.shopName || '').toLowerCase().includes(appState.searchQuery.toLowerCase()));
+            const matchingShopIds = matchingShops.map(s => s.id);
+            const visibleProducts = appState.products.filter(p => p.status === 'active' && matchingShopIds.includes(p.shopId) && (appState.selectedShopFilter === 'all' || String(p.shopId) === String(appState.selectedShopFilter)));
+
+            return `
+                <div class="flex flex-col min-h-screen bg-slate-50">
+                    <header class="bg-emerald-900 text-white p-4 sticky top-0 z-30 shadow-md flex justify-between items-center">
+                        <div class="flex items-center gap-2.5">
+                            <div class="w-10 h-10 bg-emerald-700 rounded-xl flex items-center justify-center border border-emerald-500">
+                                <i class="fa-solid fa-leaf text-xl text-emerald-200"></i>
+                            </div>
+                            <div>
+                                <h1 class="font-black text-lg leading-tight">Qat Express</h1>
+                                <p class="text-[11px] text-emerald-200">سوق الدكاكين والمفارش المباشر</p>
+                            </div>
+                        </div>
+                        <button onclick="appState.view='auth'; render();" class="bg-white/15 hover:bg-white/25 px-3 py-2 rounded-xl text-xs font-bold flex items-center gap-1">
+                            <i class="fa-solid fa-store"></i> دخول البائع / الإدارة
+                        </button>
+                    </header>
+
+                    <main class="flex-1 p-4 space-y-4 pb-16">
+                        <div class="relative">
+                            <i class="fa-solid fa-magnifying-glass absolute right-3.5 top-3.5 text-slate-400 text-sm"></i>
+                            <input type="text" value="${appState.searchQuery}" oninput="appState.searchQuery=this.value; render();" placeholder="ابحث عن اسم الدكان أو المفرش..." class="w-full pr-10 pl-3 py-3 bg-white border border-slate-200 rounded-2xl text-xs shadow-sm outline-none focus:ring-2 focus:ring-emerald-600">
+                        </div>
+
+                        <div class="flex gap-2 overflow-x-auto pb-1">
+                            <button onclick="appState.selectedShopFilter='all'; render();" class="px-3.5 py-2 rounded-xl text-xs font-bold shrink-0 ${appState.selectedShopFilter === 'all' ? 'bg-emerald-800 text-white shadow' : 'bg-white border text-slate-700'}">
+                                السوق كامل (${visibleProducts.length})
+                            </button>
+                            ${matchingShops.map(s => `
+                                <button onclick="appState.selectedShopFilter='${s.id}'; render();" class="px-3.5 py-2 rounded-xl text-xs font-bold shrink-0 ${appState.selectedShopFilter === s.id ? 'bg-emerald-800 text-white shadow' : 'bg-white border text-slate-700'}">
+                                    <i class="fa-solid fa-store ml-1"></i> ${s.shopName}
+                                </button>
+                            `).join('')}
+                        </div>
+
+                        <div class="space-y-4">
+                            ${visibleProducts.length === 0 ? '<p class="text-center text-slate-400 py-12 text-xs">لا توجد منتجات متاحة حالياً.</p>' : ''}
+                            ${visibleProducts.map(prod => {
+                                const shop = appState.shops.find(s => s.id === prod.shopId);
+                                return `
+                                <div class="bg-white rounded-2xl shadow-md border border-slate-200 overflow-hidden">
+                                    <div class="bg-emerald-50 px-3.5 py-2 flex justify-between items-center border-b border-emerald-100 text-xs">
+                                        <span class="font-bold text-emerald-900"><i class="fa-solid fa-store ml-1"></i> ${shop ? shop.shopName : 'دكان'}</span>
+                                        <span class="bg-emerald-800 text-white px-2 py-0.5 rounded font-mono font-bold">رقم: ${prod.code}</span>
+                                    </div>
+                                    <div class="grid grid-cols-3 gap-1 bg-slate-100 p-1.5">
+                                        <div onclick="openMediaViewer('image', '${prod.img1}', '${prod.name} - صورة 1')" class="relative h-28 cursor-pointer overflow-hidden rounded-xl">
+                                            <img src="${prod.img1}" class="w-full h-full object-cover">
+                                            <span class="absolute bottom-1 right-1 bg-black/60 text-white text-[9px] px-1.5 py-0.5 rounded">صورة 1</span>
+                                        </div>
+                                        <div onclick="openMediaViewer('image', '${prod.img2 || prod.img1}', '${prod.name} - صورة 2')" class="relative h-28 cursor-pointer overflow-hidden rounded-xl">
+                                            <img src="${prod.img2 || prod.img1}" class="w-full h-full object-cover">
+                                            <span class="absolute bottom-1 right-1 bg-black/60 text-white text-[9px] px-1.5 py-0.5 rounded">صورة 2</span>
+                                        </div>
+                                        <div onclick="openMediaViewer('video', '${prod.videoUrl}', '${prod.name} - فيديو المنتج')" class="relative h-28 cursor-pointer overflow-hidden rounded-xl bg-slate-900 text-white flex flex-col items-center justify-center p-1 text-center">
+                                            <i class="fa-solid fa-circle-play text-2xl text-emerald-400 mb-1"></i>
+                                            <span class="text-[10px] font-bold">فتح الفيديو</span>
+                                            <span class="text-[9px] text-slate-300">${prod.videoDuration || 15} ثانية</span>
+                                        </div>
+                                    </div>
+                                    <div class="p-3.5 space-y-2.5">
+                                        <h3 class="font-black text-base text-slate-800">${prod.name}</h3>
+                                        <div class="grid grid-cols-3 gap-2 bg-slate-50 p-2.5 rounded-xl border text-center text-xs">
+                                            <div><span class="text-slate-400 block text-[10px]">النوع</span><b>${prod.type}</b></div>
+                                            <div class="border-x border-slate-200"><span class="text-slate-400 block text-[10px]">السعر</span><b class="text-emerald-700">${prod.price} ر.ي</b></div>
+                                            <div><span class="text-slate-400 block text-[10px]">الكمية المتوفرة</span><b class="${prod.qty > 0 ? 'text-slate-800' : 'text-red-600'}">${prod.qty > 0 ? prod.qty + ' ' + prod.unit : 'نفدت الكمية'}</b></div>
+                                        </div>
+                                        <button onclick="openOrderModal('${prod.id}')" ${prod.qty <= 0 ? 'disabled' : ''} class="w-full ${prod.qty > 0 ? 'bg-emerald-700 hover:bg-emerald-800 text-white' : 'bg-slate-200 text-slate-400 cursor-not-allowed'} py-3 rounded-xl font-black text-sm shadow transition flex items-center justify-center gap-2">
+                                            <i class="fa-solid fa-cart-plus"></i>
+                                            <span>${prod.qty > 0 ? 'شراء هذا المنتج' : 'نفدت الكمية حالياً'}</span>
+                                        </button>
+                                    </div>
+                                </div>
+                                `;
+                            }).join('')}
+                        </div>
+                    </main>
+                </div>
+            `;
+        }
+
+        function openMediaViewer(type, url, title) {
+            const body = document.getElementById('viewer-body');
+            document.getElementById('viewer-title').innerText = title;
+            const dlBtn = document.getElementById('download-media-btn');
+            dlBtn.href = url;
+            dlBtn.download = type === 'video' ? 'qat-video.mp4' : 'qat-image.jpg';
+            body.innerHTML = type === 'video' ? `<video src="${url}" controls autoplay class="max-h-full max-w-full rounded-xl"></video>` : `<img src="${url}" class="max-h-full max-w-full rounded-xl object-contain">`;
+            document.getElementById('media-viewer-modal').classList.remove('hidden');
+        }
+
+        function closeMediaViewer() {
+            document.getElementById('viewer-body').innerHTML = '';
+            document.getElementById('media-viewer-modal').classList.add('hidden');
+        }
+
+        function openOrderModal(prodId) {
+            selectedOrderProduct = appState.products.find(p => p.id === prodId);
+            if (!selectedOrderProduct || selectedOrderProduct.qty <= 0) return;
+            const shop = appState.shops.find(s => s.id === selectedOrderProduct.shopId);
+            orderQty = 1;
+            customerGPSLink = "";
+            document.getElementById('gps-status').classList.add('hidden');
+            document.getElementById('gps-btn-text').innerText = "إرفاق موقعي GPS (اختياري)";
+            document.getElementById('modal-prod-img').src = selectedOrderProduct.img1;
+            document.getElementById('modal-prod-name').innerText = selectedOrderProduct.name;
+            document.getElementById('modal-prod-code').innerText = selectedOrderProduct.code;
+            document.getElementById('modal-prod-type').innerText = selectedOrderProduct.type;
+            document.getElementById('modal-prod-unit-price').innerText = selectedOrderProduct.price;
+            document.getElementById('modal-shop-name').innerText = shop ? shop.shopName : '';
+            document.getElementById('modal-shop-address').innerText = shop ? shop.address : '';
+            document.getElementById('modal-shop-phone').innerText = shop ? shop.phone : '';
+            updateOrderTotals();
+            validateOrderForm();
+            document.getElementById('order-modal').classList.remove('hidden');
+        }
+
+        function closeOrderModal() { document.getElementById('order-modal').classList.add('hidden'); }
+        function openModalProductMedia() { if (selectedOrderProduct) openMediaViewer('image', selectedOrderProduct.img1, selectedOrderProduct.name); }
+        function changeOrderQty(delta) { const next = orderQty + delta; if (next >= 1 && next <= selectedOrderProduct.qty) { orderQty = next; updateOrderTotals(); } }
+        function updateOrderTotals() { document.getElementById('modal-qty').innerText = orderQty; document.getElementById('modal-total-price').innerText = (selectedOrderProduct.price * orderQty).toLocaleString(); }
+        function handleDistrictChange() { const val = document.getElementById('cust-district').value; const box = document.getElementById('manual-address-box'); if (val === 'manual') box.classList.remove('hidden'); else box.classList.add('hidden'); validateOrderForm(); }
+
+        function attachGPS() {
+            if (!navigator.geolocation) { alert("المتصفح لا يدعم GPS."); return; }
+            document.getElementById('gps-btn-text').innerText = "جاري تحديد موقعك...";
+            navigator.geolocation.getCurrentPosition(
+                (pos) => {
+                    customerGPSLink = `https://maps.google.com/?q=${pos.coords.latitude},${pos.coords.longitude}`;
+                    document.getElementById('gps-btn-text').innerText = "تم إرفاق موقعك GPS ✓";
+                    const st = document.getElementById('gps-status');
+                    st.innerText = "تم التقاط موقعك بنجاح.";
+                    st.classList.remove('hidden');
+                },
+                () => { document.getElementById('gps-btn-text').innerText = "إرفاق موقعي GPS (اختياري)"; alert("تعذر تحديد الموقع."); },
+                { enableHighAccuracy: true, timeout: 10000 }
+            );
+        }
+
+        function getOrderAddress() {
+            const d = document.getElementById('cust-district').value;
+            if (!d) return "";
+            return d === 'manual' ? document.getElementById('cust-manual-address').value.trim() : d;
+        }
+
+        function validateOrderForm() {
+            const name = document.getElementById('cust-name').value.trim();
+            const phone = document.getElementById('cust-phone').value.trim();
+            const addr = getOrderAddress();
+            const btn = document.getElementById('submit-order-btn');
+            if (name && phone && addr) {
+                btn.disabled = false;
+                btn.classList.remove('bg-slate-300', 'cursor-not-allowed');
+                btn.classList.add('bg-emerald-700', 'hover:bg-emerald-800');
+            } else {
+                btn.disabled = true;
+                btn.classList.add('bg-slate-300', 'cursor-not-allowed');
+                btn.classList.remove('bg-emerald-700', 'hover:bg-emerald-800');
+            }
+        }
+
+        async function submitAndSendWhatsApp() {
+            const name = document.getElementById('cust-name').value.trim();
+            const phone = document.getElementById('cust-phone').value.trim();
+            const address = getOrderAddress();
+            const shop = appState.shops.find(s => s.id === selectedOrderProduct.shopId);
+            const total = selectedOrderProduct.price * orderQty;
+            const nowStr = new Date().toLocaleString('ar-YE');
+
+            requireCloud();
+            const orderCode = 'QX-' + Date.now().toString().slice(-9);
+            const authUser = (await sb.auth.getUser()).data.user;
+            const orderId = crypto.randomUUID();
+            const orderPayload = { id:orderId, order_code:orderCode, buyer_id:authUser?.id||null, shop_id:shop.id, buyer_name:name, buyer_phone:phone, address:customerGPSLink?`${address} | GPS: ${customerGPSLink}`:address, subtotal:total, delivery_fee:0, total, status:'pending_shop', payment_method:'cash_on_delivery' };
+            checkDbError(await sb.from('orders').insert(orderPayload));
+            checkDbError(await sb.from('order_items').insert({order_id:orderId,product_id:selectedOrderProduct.id,name:selectedOrderProduct.name,price:selectedOrderProduct.price,qty:orderQty,unit:selectedOrderProduct.unit,image:selectedOrderProduct.img1||null,shop_id:shop.id}));
+            // Stock remains unchanged here: current guest RLS does not permit anonymous product updates.
+            const newOrder = { id:orderId, orderCode, shopId:shop.id, buyerName:name, buyerPhone:phone, address, gpsLink:customerGPSLink, productCode:selectedOrderProduct.code, productName:selectedOrderProduct.name, productType:selectedOrderProduct.type, unit:selectedOrderProduct.unit, qty:orderQty, total, status:'incoming', createdAt:new Date().toISOString() };
+            appState.orders.unshift(newOrder);
+
+            document.getElementById('pdf-date').innerText = nowStr;
+            document.getElementById('pdf-cust-name').innerText = name;
+            document.getElementById('pdf-cust-phone').innerText = phone;
+            document.getElementById('pdf-cust-address').innerText = address;
+            document.getElementById('pdf-cust-gps').innerText = customerGPSLink || "لم يُرفق";
+            document.getElementById('pdf-shop-name').innerText = shop.shopName;
+            document.getElementById('pdf-shop-address').innerText = shop.address;
+            document.getElementById('pdf-prod-code').innerText = selectedOrderProduct.code;
+            document.getElementById('pdf-prod-name').innerText = selectedOrderProduct.name;
+            document.getElementById('pdf-prod-type').innerText = selectedOrderProduct.type;
+            document.getElementById('pdf-unit-price').innerText = selectedOrderProduct.price;
+            document.getElementById('pdf-qty').innerText = orderQty;
+            document.getElementById('pdf-total').innerText = total;
+
+            const pdfEl = document.getElementById('pdf-template');
+            pdfEl.style.display = 'block';
+            try {
+                await html2pdf().set({
+                    margin: 5,
+                    filename: `طلب_${selectedOrderProduct.code}_${name}.pdf`,
+                    image: { type: 'jpeg', quality: 0.9 },
+                    html2canvas: { scale: 1.5 },
+                    jsPDF: { unit: 'mm', format: 'a5', orientation: 'portrait' }
+                }).from(pdfEl).save();
+            } catch (e) {}
+            pdfEl.style.display = 'none';
+
+            closeOrderModal();
+            render();
+
+            const sellerPhone = shop.whatsappPhone || shop.phone || '';
+            const waPhone = sellerPhone.startsWith('967') ? sellerPhone : '967' + sellerPhone.replace(/^0/, '');
+            let msg = `*طلب جديد عبر Qat Express* 🌿\n• *رقم الطلب:* ${newOrder.orderCode}\n• *رقم المنتج:* ${selectedOrderProduct.code}\n• *المنتج:* ${selectedOrderProduct.name} (${selectedOrderProduct.type})\n• *الكمية:* ${orderQty} ${selectedOrderProduct.unit}\n• *الإجمالي:* ${total} ريال يمني\n• *المشتري:* ${name} (${phone})\n• *العنوان:* ${address}\n`;
+            if (customerGPSLink) msg += `• *موقع GPS:* ${customerGPSLink}\n`;
+            msg += `\n_(مرفق ملف PDF ببيانات الطلب)_`;
+            window.open(`https://wa.me/${waPhone}?text=${encodeURIComponent(msg)}`, '_blank');
+        }
+
+        function renderAuthScreen() {
+            return `
+                <div class="p-5 flex flex-col justify-between min-h-screen bg-gradient-to-b from-emerald-900 to-emerald-800 text-white">
+                    <div class="flex justify-between items-center">
+                        <button onclick="appState.view='market'; render();" class="bg-white/15 px-3 py-1.5 rounded-xl text-xs font-bold"><i class="fa-solid fa-arrow-right ml-1"></i> العودة للسوق</button>
+                        <span class="text-xs text-emerald-200 font-bold">Qat Express</span>
+                    </div>
+                    <div class="bg-white text-slate-800 p-5 rounded-3xl shadow-2xl my-4 space-y-4">
+                        <div>
+                            <h2 class="text-base font-black text-emerald-900 mb-2 text-center">تسجيل الدخول (البائع / الإدارة)</h2>
+                            <div class="space-y-2.5">
+                                <input type="tel" id="login-phone" placeholder="رقم الجوال" class="w-full p-3 border rounded-xl text-xs outline-none focus:ring-2 focus:ring-emerald-600">
+                                <input type="password" id="login-pin" placeholder="كلمة المرور" class="w-full p-3 border rounded-xl text-xs outline-none focus:ring-2 focus:ring-emerald-600">
+                                <button onclick="handleLogin()" class="w-full bg-emerald-700 hover:bg-emerald-800 text-white py-3 rounded-xl font-bold text-xs shadow">دخول</button>
+                            </div>
+                        </div>
+                        <hr>
+                        <div class="space-y-2">
+                            <h3 class="font-black text-xs text-slate-800"><i class="fa-solid fa-store text-emerald-700 ml-1"></i> تسجيل دكان أو مفرش إلكتروني جديد:</h3>
+                            <input type="text" id="reg-owner" placeholder="اسم صاحب الدكان / المفرش *" class="w-full p-2.5 border rounded-xl text-xs">
+                            <input type="tel" id="reg-phone" placeholder="رقم الجوال (يصل إليه رمز التحقق برسالة SMS) *" class="w-full p-2.5 border rounded-xl text-xs">
+                            <input type="text" id="reg-shop" placeholder="اسم الدكان الإلكتروني / المفرش الإلكتروني *" class="w-full p-2.5 border rounded-xl text-xs">
+                            <input type="text" id="reg-address" placeholder="العنوان اليدوي *" class="w-full p-2.5 border rounded-xl text-xs">
+                            <input type="password" id="reg-pin" placeholder="كلمة المرور *" class="w-full p-2.5 border rounded-xl text-xs">
+                            <button onclick="sendWhatsAppOtpForSeller()" class="w-full bg-slate-800 hover:bg-slate-900 text-white py-3 rounded-xl font-bold text-xs shadow flex items-center justify-center gap-1.5">
+                                <i class="fa-brands fa-whatsapp text-base text-emerald-400"></i> إرسال رمز التحقق برسالة SMS
+                            </button>
+                        </div>
+                    </div>
+                    <div class="text-center text-[11px] text-emerald-300">Qat Express</div>
+                </div>
+            `;
+        }
+
+        async function handleLogin() {
+            const phoneRaw=document.getElementById('login-phone').value.trim(),pin=document.getElementById('login-pin').value.trim();
+            if(!phoneRaw||!pin){alert('أدخل رقم الجوال وكلمة المرور.');return;}
+            try{
+                requireCloud();const {data,error}=await sb.auth.signInWithPassword({phone:toE164(phoneRaw),password:pin});if(error)throw error;
+                const profileRes=await sb.from('profiles').select('*').eq('id',data.user.id).single();checkDbError(profileRes);
+                if(profileRes.data.role==='admin'){appState.currentUser={id:data.user.id,role:'admin'};appState.view='admin';render();return;}
+                const shopRes=await sb.from('shops').select('*').eq('seller_id',data.user.id).maybeSingle();checkDbError(shopRes);if(!shopRes.data)throw new Error('لا يوجد دكان مرتبط بهذا الحساب.');
+                const shop=normalizeShop(shopRes.data,[profileRes.data]);if(shop.status==='frozen')throw new Error('هذا الدكان مجمّد حالياً من قبل الإدارة.');
+                appState.currentUser=shop;appState.view=shop.status==='approved'?'seller':'seller_pending';await refreshCloudData();render();
+            }catch(e){alert('تعذر تسجيل الدخول: '+(e.message||'تحقق من البيانات والاتصال.'));}
+        }
+
+        async function sendWhatsAppOtpForSeller() {
+            const ownerName = document.getElementById('reg-owner').value.trim();
+            const phone = document.getElementById('reg-phone').value.trim();
+            const shopName = document.getElementById('reg-shop').value.trim();
+            const address = document.getElementById('reg-address').value.trim();
+            const pin = document.getElementById('reg-pin').value.trim();
+            if (!ownerName || !phone || !shopName || !address || !pin) { alert("يرجى تعبئة جميع الحقول المطلوبة."); return; }
+            if (appState.shops.some(s => s.phone === phone)) { alert("رقم الجوال مسجل مسبقاً."); return; }
+            try { requireCloud(); const normalizedPhone=toE164(phone); const {error}=await sb.auth.signUp({phone:normalizedPhone,password:pin,options:{data:{name:ownerName,role:'seller'}}}); if(error)throw error; appState.generatedOtp=''; appState.pendingSellerDraft={ownerName,phone:normalizedPhone,shopName,address,pin}; appState.view='seller_otp'; render(); }
+            catch(e){alert('تعذر بدء التسجيل: '+(e.message||'تحقق من إعداد تسجيل الدخول برقم الجوال في Supabase.'));}
+        }
+
+        function renderSellerOtpScreen() {
+            return `
+                <div class="p-6 flex flex-col justify-center min-h-screen bg-slate-50 text-center space-y-4">
+                    <div class="w-16 h-16 bg-emerald-100 text-emerald-700 rounded-full mx-auto flex items-center justify-center text-3xl"><i class="fa-brands fa-whatsapp"></i></div>
+                    <h2 class="text-lg font-black text-slate-800">الالتحقق من رقم الجوال</h2>
+                    <p class="text-xs text-slate-600">تم إرسال رمز التحقق برسالة SMS إلى رقمك <b dir="ltr">${appState.pendingSellerDraft.phone}</b>.</p>
+                    <div class="bg-emerald-50 border border-emerald-200 p-2.5 rounded-xl text-xs text-emerald-900">أدخل رمز التحقق الذي وصلك برسالة SMS.</div>
+                    <input type="text" id="seller-otp-input" placeholder="أدخل كود التحقق هنا" class="w-full p-3 border rounded-xl text-center text-lg font-mono tracking-widest">
+                    <button onclick="verifySellerOtp()" class="w-full bg-emerald-700 hover:bg-emerald-800 text-white py-3 rounded-xl font-bold text-xs shadow">تأكيد الكود والانتقال لانتظار موافقة الإدارة</button>
+                    <button onclick="appState.view='auth'; render();" class="text-xs text-slate-500 underline">إلغاء</button>
+                </div>
+            `;
+        }
+
+        async function verifySellerOtp() {
+            const entered=document.getElementById('seller-otp-input').value.trim();if(!entered){alert('أدخل رمز التحقق.');return;}
+            try{
+                requireCloud();const draft=appState.pendingSellerDraft;const verified=await sb.auth.verifyOtp({phone:draft.phone,token:entered,type:'sms'});if(verified.error)throw verified.error;
+                const user=verified.data.user;checkDbError(await sb.from('profiles').upsert({id:user.id,name:draft.ownerName,phone:draft.phone,role:'seller',address:draft.address},{onConflict:'id'}));
+                const shopResult=await sb.from('shops').insert({seller_id:user.id,name:draft.shopName,status:'pending',address:draft.address,whatsapp_phone:draft.phone}).select('*').single();checkDbError(shopResult);
+                const newShop=normalizeShop(shopResult.data,[{id:user.id,name:draft.ownerName,phone:draft.phone}]);appState.shops.push(newShop);appState.currentUser=newShop;appState.pendingSellerDraft=null;appState.view='seller_pending';await refreshCloudData();render();
+            }catch(e){alert('تعذر التحقق أو حفظ بيانات الدكان: '+(e.message||'تأكد من تفعيل Phone Auth وسياسات قاعدة البيانات.'));}
+        }
+
+        function renderSellerPendingScreen() {
+            return `
+                <div class="p-6 flex flex-col justify-center items-center min-h-screen bg-slate-50 text-center space-y-4">
+                    <div class="w-20 h-20 bg-amber-100 text-amber-600 rounded-full flex items-center justify-center text-3xl shadow"><i class="fa-solid fa-clock-rotate-left"></i></div>
+                    <h2 class="text-lg font-black text-slate-800">حسابك بانتظار موافقة الإدارة</h2>
+                    <p class="text-xs text-slate-600 max-w-xs leading-relaxed">تم التحقق من رقمك وتسجيل <b>«${appState.currentUser.shopName}»</b>. ستُفتح لك واجهة البائع فور اعتماد الإدارة.</p>
+                    <button onclick="logoutAndReturn()" class="bg-emerald-700 text-white px-6 py-2.5 rounded-xl text-xs font-bold">العودة للسوق</button>
+                </div>
+            `;
+        }
+
+        function renderSellerDashboard() {
+            const shop = appState.shops.find(s => s.id === appState.currentUser.id) || appState.currentUser;
+            const myProducts = appState.products.filter(p => p.shopId === shop.id);
+            const myOrders = appState.orders.filter(o => o.shopId === shop.id);
+            const incoming = myOrders.filter(o => o.status === 'incoming');
+            const sold = myOrders.filter(o => o.status === 'sold');
+            const rejected = myOrders.filter(o => o.status === 'rejected');
+
+            return `
+                <div class="flex flex-col min-h-screen bg-slate-50 relative">
+                    <header class="bg-emerald-900 text-white p-4 shadow-md bg-cover bg-center relative" style="background-image: url('${shop.coverImg}')">
+                        <div class="absolute inset-0 bg-emerald-950/75"></div>
+                        <div class="relative z-10 flex justify-between items-center">
+                            <div>
+                                <div class="flex items-center gap-2">
+                                    <h1 class="font-black text-base">${shop.shopName}</h1>
+                                    <label class="w-7 h-7 bg-white/20 hover:bg-white/30 rounded-lg flex items-center justify-center cursor-pointer text-xs" title="غلاف الدكان (اختياري)">
+                                        <i class="fa-solid fa-image"></i>
+                                        <input type="file" accept="image/*" onchange="updateShopCover(event, ${shop.id})" class="hidden">
+                                    </label>
+                                </div>
+                                <p class="text-[11px] text-emerald-200 mt-0.5"><i class="fa-solid fa-location-dot ml-1"></i> ${shop.address}</p>
+                            </div>
+                            <button onclick="logoutAndReturn()" class="bg-white/15 px-3 py-1.5 rounded-xl text-xs font-bold">خروج</button>
+                        </div>
+                    </header>
+
+                    <nav class="grid grid-cols-4 bg-white border-b text-[11px] font-bold text-center">
+                        <button onclick="appState.sellerTab='products'; render();" class="py-2.5 px-1 ${appState.sellerTab === 'products' ? 'text-emerald-800 border-b-2 border-emerald-700 bg-emerald-50/40' : 'text-slate-500'}">منتجاتي (${myProducts.length})</button>
+                        <button onclick="appState.sellerTab='incoming'; render();" class="py-2.5 px-1 ${appState.sellerTab === 'incoming' ? 'text-emerald-800 border-b-2 border-emerald-700 bg-emerald-50/40' : 'text-slate-500'}">الطلبات الواردة (${incoming.length})</button>
+                        <button onclick="appState.sellerTab='sold'; render();" class="py-2.5 px-1 ${appState.sellerTab === 'sold' ? 'text-emerald-800 border-b-2 border-emerald-700 bg-emerald-50/40' : 'text-slate-500'}">المنتجات المبيوعة (${sold.length})</button>
+                        <button onclick="appState.sellerTab='rejected'; render();" class="py-2.5 px-1 ${appState.sellerTab === 'rejected' ? 'text-emerald-800 border-b-2 border-emerald-700 bg-emerald-50/40' : 'text-slate-500'}">الطلبات المرفوضة (${rejected.length})</button>
+                    </nav>
+
+                    <main class="flex-1 p-4 space-y-4 pb-16">
+                        ${appState.sellerTab === 'products' ? renderSellerProductsTab(myProducts) : ''}
+                        ${appState.sellerTab === 'incoming' ? renderSellerOrdersTab(incoming, 'incoming') : ''}
+                        ${appState.sellerTab === 'sold' ? renderSellerOrdersTab(sold, 'sold') : ''}
+                        ${appState.sellerTab === 'rejected' ? renderSellerOrdersTab(rejected, 'rejected') : ''}
+                    </main>
+
+                    ${appState.showAddProductModal ? renderAddProductModal() : ''}
+                    ${appState.editingProductId !== null ? renderEditProductModal() : ''}
+                </div>
+            `;
+        }
+
+        function renderSellerProductsTab(list) {
+            return `
+                <div class="flex justify-between items-center">
+                    <h2 class="font-black text-sm text-slate-800">قسم منتجاتي</h2>
+                    <button onclick="appState.draftMedia={img1:'',img2:'',videoUrl:'',videoDuration:0,img1File:null,img2File:null,videoFile:null}; appState.showAddProductModal=true; render();" class="bg-emerald-700 text-white px-3.5 py-2 rounded-xl text-xs font-bold shadow"><i class="fa-solid fa-camera ml-1"></i> إضافة منتج</button>
+                </div>
+                <div class="space-y-3">
+                    ${list.map(p => `
+                        <div class="bg-white p-3.5 rounded-2xl border border-slate-200 shadow-sm space-y-2 text-xs">
+                            <div class="flex justify-between items-center border-b pb-1.5">
+                                <span class="font-mono bg-emerald-50 text-emerald-800 px-2 py-0.5 rounded font-bold">رقم: ${p.code}</span>
+                                <span class="bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full font-bold">${p.qty > 0 ? 'معروض للبيع' : 'نفدت الكمية'}</span>
+                            </div>
+                            <div class="grid grid-cols-3 gap-2">
+                                <img src="${p.img1}" class="w-full h-20 object-cover rounded-xl border">
+                                <img src="${p.img2 || p.img1}" class="w-full h-20 object-cover rounded-xl border">
+                                <div class="w-full h-20 rounded-xl bg-slate-900 text-white flex flex-col items-center justify-center text-center">
+                                    <i class="fa-solid fa-video text-emerald-400 mb-1"></i>
+                                    <span class="text-[10px]">${p.videoDuration || 15} ثانية</span>
+                                </div>
+                            </div>
+                            <div class="font-black text-sm text-slate-800">${p.name}</div>
+                            <div>النوع: <b>${p.type}</b> | الوحدة: <b>${p.unit}</b></div>
+                            <div>السعر: <b class="text-emerald-700">${p.price} ر.ي</b> | الكمية المتوفرة: <b>${p.qty} ${p.unit}</b></div>
+                            <div class="flex gap-2 pt-1">
+                                <button onclick="appState.editingProductId=${p.id}; render();" class="flex-1 bg-slate-800 text-white py-2 rounded-xl font-bold">تعديل المنتج</button>
+                                <button onclick="deleteProductById('${p.id}')" class="bg-red-50 text-red-600 border border-red-200 px-3 py-2 rounded-xl font-bold"><i class="fa-solid fa-trash"></i></button>
+                            </div>
+                        </div>
+                    `).join('')}
+                </div>
+            `;
+        }
+
+        function renderSellerOrdersTab(list, type) {
+            return `
+                <div class="space-y-3">
+                    ${list.length === 0 ? '<p class="text-center text-slate-400 py-10 text-xs">لا توجد عناصر في هذا القسم.</p>' : ''}
+                    ${list.map(o => `
+                        <div class="bg-white p-3.5 rounded-2xl border shadow-sm space-y-2 text-xs">
+                            <div class="flex justify-between font-bold border-b pb-1.5">
+                                <span class="text-emerald-900">طلب #${o.id}</span>
+                                <span>${type === 'incoming' ? 'وارد جديد' : type === 'sold' ? 'مباع / مؤكد' : 'مرفوض'}</span>
+                            </div>
+                            <div>المنتج: <b>${o.productName}</b> (${o.productCode}) — النوع: <b>${o.productType}</b></div>
+                            <div>الكمية: <b>${o.qty} ${o.unit}</b> | الإجمالي: <b class="text-emerald-800">${o.total} ر.ي</b></div>
+                            <div>المشتري: <b>${o.buyerName}</b> (<span dir="ltr">${o.buyerPhone}</span>) — العنوان: <b>${o.address}</b></div>
+                            ${type === 'incoming' ? `
+                                <div class="grid grid-cols-2 gap-2 pt-1">
+                                    <button onclick="sellerConfirmOrder('${o.id}')" class="bg-emerald-700 text-white py-2.5 rounded-xl font-bold"><i class="fa-brands fa-whatsapp"></i> جاهز ومراسلة</button>
+                                    <button onclick="sellerRejectOrder('${o.id}')" class="bg-red-50 text-red-600 border border-red-200 py-2.5 rounded-xl font-bold">رفض</button>
+                                </div>
+                            ` : ''}
+                        </div>
+                    `).join('')}
+                </div>
+            `;
+        }
+
+        async function sellerConfirmOrder(orderId) {
+            const ord = appState.orders.find(o => o.id === orderId);
+            if (!ord) return;
+            ord.status = 'sold';
+            if (sb) checkDbError(await sb.from('orders').update({status:'shop_confirmed'}).eq('id',orderId));
+            render();
+            const buyerPhone=ord.buyerPhone||''; const phone=buyerPhone.startsWith('+')?buyerPhone.replace('+',''):buyerPhone.startsWith('967')?buyerPhone:'967'+buyerPhone.replace(/^0/,'');
+            const msg = `مرحباً ${ord.buyerName}، طلبك رقم (${ord.orderCode || ord.id}) للمنتج (${ord.productName} - ${ord.productCode}) بكمية (${ord.qty}) جاهز، لنتفق على الدفع والتوصيل.`;
+            window.open(`https://wa.me/${phone}?text=${encodeURIComponent(msg)}`, '_blank');
+        }
+
+        async function sellerRejectOrder(orderId) {
+            const ord = appState.orders.find(o => o.id === orderId);
+            if (!ord) return;
+            ord.status = 'rejected';
+            if (sb) checkDbError(await sb.from('orders').update({status:'rejected'}).eq('id',orderId));
+            render();
+        }
+
+        function renderAddProductModal() {
+            const m = appState.draftMedia;
+            return `
+                <div class="fixed inset-0 bg-black/70 z-50 flex items-end sm:items-center justify-center">
+                    <div class="bg-white w-full max-w-md rounded-t-3xl sm:rounded-3xl p-5 space-y-3 max-h-[94vh] overflow-y-auto shadow-2xl">
+                        <div class="flex justify-between items-center border-b pb-2">
+                            <h3 class="font-black text-sm text-emerald-900">إضافة منتج (تصوير مباشر بالكاميرا فقط)</h3>
+                            <button onclick="appState.showAddProductModal=false; render();" class="w-8 h-8 bg-slate-100 rounded-full"><i class="fa-solid fa-xmark"></i></button>
+                        </div>
+                        <input type="text" id="f-name" placeholder="اسم المنتج *" class="w-full p-2.5 border rounded-xl text-xs">
+                        <input type="text" id="f-code" placeholder="رقم المنتج *" class="w-full p-2.5 border rounded-xl text-xs">
+                        <input type="text" id="f-type" placeholder="نوع المنتج *" class="w-full p-2.5 border rounded-xl text-xs">
+                        <div class="grid grid-cols-3 gap-2">
+                            <input type="number" id="f-price" placeholder="السعر (ر.ي) *" class="w-full p-2.5 border rounded-xl text-xs">
+                            <input type="text" id="f-unit" value="ربطة" placeholder="الوحدة *" class="w-full p-2.5 border rounded-xl text-xs">
+                            <input type="number" id="f-qty" placeholder="الكمية *" class="w-full p-2.5 border rounded-xl text-xs">
+                        </div>
+                        <div class="bg-emerald-50 p-3 rounded-2xl border border-emerald-200 space-y-2 text-xs">
+                            <div class="font-black text-emerald-900">التصوير الحي بالكاميرا فقط (يُمنع الاستوديو):</div>
+                            <div class="flex justify-between items-center bg-white p-2 rounded-xl border">
+                                <span>الصورة الأولى: <b>${m.img1 ? 'تم ✓' : 'مطلوب'}</b></span>
+                                <label class="bg-emerald-700 text-white px-3 py-1.5 rounded-lg font-bold cursor-pointer">
+                                    <i class="fa-solid fa-camera"></i> كاميرا 1
+                                    <input type="file" accept="image/*" capture="environment" onchange="captureLivePhoto(event, 1)" class="hidden">
+                                </label>
+                            </div>
+                            <div class="flex justify-between items-center bg-white p-2 rounded-xl border">
+                                <span>الصورة الثانية: <b>${m.img2 ? 'تم ✓' : 'مطلوب'}</b></span>
+                                <label class="bg-emerald-700 text-white px-3 py-1.5 rounded-lg font-bold cursor-pointer">
+                                    <i class="fa-solid fa-camera"></i> كاميرا 2
+                                    <input type="file" accept="image/*" capture="environment" onchange="captureLivePhoto(event, 2)" class="hidden">
+                                </label>
+                            </div>
+                            <div class="flex justify-between items-center bg-white p-2 rounded-xl border">
+                                <span>فيديو قصير (≤ 60 ثانية): <b>${m.videoUrl ? m.videoDuration + 'ث ✓' : 'مطلوب'}</b></span>
+                                <label class="bg-slate-800 text-white px-3 py-1.5 rounded-lg font-bold cursor-pointer">
+                                    <i class="fa-solid fa-video"></i> فيديو
+                                    <input type="file" accept="video/*" capture="environment" onchange="captureLiveVideo(event)" class="hidden">
+                                </label>
+                            </div>
+                        </div>
+                        <button onclick="savePublishedProduct()" class="w-full bg-emerald-700 text-white py-3 rounded-xl font-black text-xs shadow">نشر المنتج</button>
+                    </div>
+                </div>
+            `;
+        }
+
+        function captureLivePhoto(event, slot) {
+            const file = event.target.files[0];
+            if (!file) return;
+            if (Math.abs(Date.now() - file.lastModified) / 1000 > 120) { alert("يُسمح بالتصوير المباشر بالكاميرا فقط ولا يُسمح بالرفع من الاستوديو."); event.target.value = ""; return; }
+            const reader = new FileReader();
+            reader.onload = (e) => { if (slot === 1) { appState.draftMedia.img1=e.target.result; appState.draftMedia.img1File=file; } if (slot === 2) { appState.draftMedia.img2=e.target.result; appState.draftMedia.img2File=file; } render(); };
+            reader.readAsDataURL(file);
+        }
+
+        function captureLiveVideo(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            if (Math.abs(Date.now() - file.lastModified) / 1000 > 120) { alert("يُسمح بتصوير الفيديو مباشرة بالكاميرا فقط."); event.target.value = ""; return; }
+            const url = URL.createObjectURL(file);
+            const v = document.createElement('video');
+            v.preload = 'metadata';
+            v.src = url;
+            v.onloadedmetadata = () => {
+                const dur = Math.round(v.duration);
+                if (dur > 60) { alert("مدة الفيديو يجب ألا تزيد عن 60 ثانية (دقيقة واحدة)."); URL.revokeObjectURL(url); event.target.value = ""; return; }
+                appState.draftMedia.videoUrl = url;
+                appState.draftMedia.videoFile = file;
+                appState.draftMedia.videoDuration = dur || 1;
+                render();
+            };
+        }
+
+        async function savePublishedProduct() {
+            const name = document.getElementById('f-name').value.trim();
+            const code = document.getElementById('f-code').value.trim();
+            const type = document.getElementById('f-type').value.trim();
+            const price = parseInt(document.getElementById('f-price').value);
+            const unit = document.getElementById('f-unit').value.trim();
+            const qty = parseInt(document.getElementById('f-qty').value);
+            const m = appState.draftMedia;
+            if (!name || !code || !type || !price || !unit || !qty || !m.img1 || !m.img2 || !m.videoUrl) { alert("يرجى إكمال كافة الحقول والتصوير المباشر (صورتين + فيديو ≤ دقيقة)."); return; }
+            try { requireCloud(); const image=await uploadMedia(m.img1File,'products'); const image2=await uploadMedia(m.img2File,'products'); const videoUrl=await uploadMedia(m.videoFile,'videos'); const result=await sb.from('products').insert({shop_id:appState.currentUser.id,name,category:type,unit,price,qty,description:`رمز المنتج: ${code}`,image,image2,video_url:videoUrl,status:'approved'}).select('*').single(); checkDbError(result); appState.products.unshift(normalizeProduct(result.data)); }
+            catch(e){alert('تعذر نشر المنتج: '+(e.message||'خطأ غير معروف'));return;}
+            appState.showAddProductModal = false;
+            render();
+        }
+
+        function renderEditProductModal() {
+            const p = appState.products.find(x => x.id === appState.editingProductId);
+            if (!p) return '';
+            return `
+                <div class="fixed inset-0 bg-black/70 z-50 flex items-center justify-center p-4">
+                    <div class="bg-white w-full max-w-sm rounded-3xl p-5 space-y-3 shadow-2xl">
+                        <div class="flex justify-between items-center border-b pb-2">
+                            <h3 class="font-black text-sm">تعديل المنتج (${p.code})</h3>
+                            <button onclick="appState.editingProductId=null; render();"><i class="fa-solid fa-xmark"></i></button>
+                        </div>
+                        <input type="text" id="ed-name" value="${p.name}" class="w-full p-2.5 border rounded-xl text-xs">
+                        <input type="text" id="ed-type" value="${p.type}" class="w-full p-2.5 border rounded-xl text-xs">
+                        <div class="grid grid-cols-3 gap-2">
+                            <input type="number" id="ed-price" value="${p.price}" class="w-full p-2.5 border rounded-xl text-xs">
+                            <input type="text" id="ed-unit" value="${p.unit}" class="w-full p-2.5 border rounded-xl text-xs">
+                            <input type="number" id="ed-qty" value="${p.qty}" class="w-full p-2.5 border rounded-xl text-xs">
+                        </div>
+                        <button onclick="applyProductEdit('${p.id}')" class="w-full bg-emerald-700 text-white py-3 rounded-xl font-bold text-xs">حفظ التعديلات</button>
+                    </div>
+                </div>
+            `;
+        }
+
+        async function applyProductEdit(id) {
+            const p = appState.products.find(x => x.id === id);
+            if (!p) return;
+            p.name = document.getElementById('ed-name').value.trim();
+            p.type = document.getElementById('ed-type').value.trim();
+            p.price = parseInt(document.getElementById('ed-price').value) || p.price;
+            p.unit = document.getElementById('ed-unit').value.trim() || p.unit;
+            p.qty = parseInt(document.getElementById('ed-qty').value);
+            if (sb) checkDbError(await sb.from('products').update({ name:p.name, category:p.type, price:p.price, unit:p.unit, qty:p.qty }).eq('id',id));
+            appState.editingProductId = null;
+            render();
+        }
+
+        async function deleteProductById(id) {
+            if (confirm("حذف المنتج؟")) {
+                appState.products = appState.products.filter(x => x.id !== id);
+                if (sb) await sb.from('products').delete().eq('id', id);
+                render();
+            }
+        }
+
+        async function updateShopCover(event,shopId){const file=event.target.files[0];if(!file)return;try{requireCloud();const url=await uploadMedia(file,'covers');checkDbError(await sb.from('shops').update({cover_img:url}).eq('id',shopId));const shop=appState.shops.find(x=>x.id===shopId);if(shop)shop.coverImg=url;render();}catch(e){alert('تعذر رفع غلاف الدكان: '+(e.message||'خطأ'));}}
+
+        function renderAdminDashboard() {
+            const totalShops = appState.shops.length;
+            const totalProducts = appState.products.length;
+            const totalSold = appState.orders.filter(o => o.status === 'sold').length;
+            const totalRejected = appState.orders.filter(o => o.status === 'rejected').length;
+
+            return `
+                <div class="flex flex-col min-h-screen bg-slate-50">
+                    <header class="bg-emerald-950 text-white p-4 flex justify-between items-center shadow-md">
+                        <div>
+                            <h1 class="font-black text-base"><i class="fa-solid fa-shield-halved text-emerald-400 ml-1"></i> لوحة الإدارة الشاملة</h1>
+                            <p class="text-[11px] text-emerald-200">Qat Express</p>
+                        </div>
+                        <button onclick="logoutAndReturn()" class="bg-white/15 px-3 py-1.5 rounded-xl text-xs font-bold">خروج</button>
+                    </header>
+
+                    <div class="grid grid-cols-4 gap-2 p-3 bg-white border-b text-center text-xs">
+                        <div class="bg-slate-50 p-2 rounded-xl border"><span class="text-[10px] text-slate-400 block">الدكاكين</span><b>${totalShops}</b></div>
+                        <div class="bg-slate-50 p-2 rounded-xl border"><span class="text-[10px] text-slate-400 block">المنتجات</span><b>${totalProducts}</b></div>
+                        <div class="bg-emerald-50 p-2 rounded-xl border border-emerald-200"><span class="text-[10px] text-emerald-700 block">المبيعات</span><b class="text-emerald-800">${totalSold}</b></div>
+                        <div class="bg-red-50 p-2 rounded-xl border border-red-200"><span class="text-[10px] text-red-600 block">المرفوضة</span><b class="text-red-700">${totalRejected}</b></div>
+                    </div>
+
+                    <nav class="grid grid-cols-3 bg-white border-b text-xs font-bold text-center">
+                        <button onclick="appState.adminTab='shops'; render();" class="py-2.5 ${appState.adminTab === 'shops' ? 'text-emerald-800 border-b-2 border-emerald-700' : 'text-slate-500'}">إدارة الدكاكين والمؤشرات</button>
+                        <button onclick="appState.adminTab='archive'; render();" class="py-2.5 ${appState.adminTab === 'archive' ? 'text-emerald-800 border-b-2 border-emerald-700' : 'text-slate-500'}">أرشيف بيانات الدخول</button>
+                        <button onclick="appState.adminTab='products'; render();" class="py-2.5 ${appState.adminTab === 'products' ? 'text-emerald-800 border-b-2 border-emerald-700' : 'text-slate-500'}">رقابة المنتجات</button>
+                    </nav>
+
+                    <main class="flex-1 p-4 space-y-3 pb-16">
+                        ${appState.adminTab === 'shops' ? renderAdminShopsTab() : ''}
+                        ${appState.adminTab === 'archive' ? renderAdminArchiveTab() : ''}
+                        ${appState.adminTab === 'products' ? renderAdminProductsTab() : ''}
+                    </main>
+                </div>
+            `;
+        }
+
+        function renderAdminShopsTab() {
+            return appState.shops.map(s => {
+                const shopProds = appState.products.filter(p => p.shopId === s.id);
+                const publishedCount = shopProds.length;
+                const remainingQty = shopProds.reduce((sum, p) => sum + p.qty, 0);
+                const soldCount = appState.orders.filter(o => o.shopId === s.id && o.status === 'sold').length;
+                const rejectedCount = appState.orders.filter(o => o.shopId === s.id && o.status === 'rejected').length;
+
+                return `
+                    <div class="bg-white p-3.5 rounded-2xl border shadow-sm space-y-2.5 text-xs">
+                        <div class="flex justify-between items-center border-b pb-2">
+                            <span class="font-black text-sm text-emerald-900">${s.shopName}</span>
+                            <span class="px-2 py-0.5 rounded-full text-[11px] font-bold ${s.status === 'approved' ? 'bg-emerald-100 text-emerald-800' : s.status === 'frozen' ? 'bg-red-100 text-red-700' : 'bg-amber-100 text-amber-800'}">
+                                ${s.status === 'approved' ? 'مفعّل' : s.status === 'frozen' ? 'مجمّد' : 'بانتظار الاعتماد'}
+                            </span>
+                        </div>
+                        <div class="text-slate-600 space-y-0.5">
+                            <div>المالك: <b>${s.ownerName}</b> | الجوال: <b dir="ltr">${s.phone}</b></div>
+                            <div>الموقع / العنوان: <b>${s.address}</b></div>
+                        </div>
+                        <div class="grid grid-cols-4 gap-1.5 bg-slate-50 p-2 rounded-xl border text-center text-[11px]">
+                            <div><span class="text-slate-400 block">المنشور</span><b>${publishedCount}</b></div>
+                            <div><span class="text-slate-400 block">المبيوع</span><b class="text-emerald-700">${soldCount}</b></div>
+                            <div><span class="text-slate-400 block">المرفوض</span><b class="text-red-600">${rejectedCount}</b></div>
+                            <div><span class="text-slate-400 block">المتبقي</span><b>${remainingQty}</b></div>
+                        </div>
+                        <div class="grid grid-cols-4 gap-1.5 pt-1 font-bold">
+                            <button onclick="setShopStatus('${s.id}', 'approved')" class="bg-emerald-700 text-white py-2 rounded-lg">تفعيل</button>
+                            <button onclick="setShopStatus('${s.id}', 'frozen')" class="bg-amber-500 text-white py-2 rounded-lg">تجميد</button>
+                            <button onclick="adminEditShop('${s.id}')" class="bg-slate-800 text-white py-2 rounded-lg">تعديل</button>
+                            <button onclick="adminDeleteShop('${s.id}')" class="bg-red-600 text-white py-2 rounded-lg">حذف</button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function renderAdminArchiveTab() {
+            return `
+                <h2 class="font-black text-sm text-slate-800">أرشيف بيانات الدكاكين والمفارش</h2>
+                <div class="space-y-2.5">
+                    ${appState.shops.map(s => `
+                        <div class="bg-white p-3 rounded-2xl border shadow-sm text-xs space-y-1">
+                            <div class="font-black text-emerald-900">${s.shopName} (${s.ownerName})</div>
+                            <div>رقم الجوال: <b dir="ltr">${s.phone}</b></div>
+                            <div>الموقع: <b>${s.address}</b></div>
+                        </div>
+                    `).join('')}
+                </div>
+            `;
+        }
+
+        function renderAdminProductsTab() {
+            return appState.products.map(p => {
+                const shop = appState.shops.find(s => s.id === p.shopId);
+                return `
+                    <div class="bg-white p-3 rounded-2xl border shadow-sm flex justify-between items-center text-xs">
+                        <div>
+                            <div class="font-bold">${p.name} (${p.code})</div>
+                            <div class="text-slate-500">${shop ? shop.shopName : ''} | السعر: ${p.price} ر.ي | المتبقي: ${p.qty}</div>
+                        </div>
+                        <button onclick="deleteProductById('${p.id}')" class="bg-red-50 text-red-600 px-3 py-2 rounded-xl font-bold">حذف</button>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        async function setShopStatus(shopId, status) {
+            const s = appState.shops.find(x => x.id === shopId);
+            if (s) {
+                s.status = status;
+                if (sb) checkDbError(await sb.from('shops').update({status}).eq('id',shopId));
+                render();
+            }
+        }
+
+        async function adminEditShop(shopId) {
+            const s = appState.shops.find(x => x.id === shopId);
+            if (!s) return;
+            const newName = prompt("اسم الدكان:", s.shopName);
+            const newAddr = prompt("العنوان / الموقع:", s.address);
+            if (newName) s.shopName = newName.trim();
+            if (newAddr) s.address = newAddr.trim();
+            if (sb) checkDbError(await sb.from('shops').update({name:s.shopName,address:s.address}).eq('id',shopId));
+            render();
+        }
+
+        async function adminDeleteShop(shopId) {
+            if (confirm("هل تريد نقل هذا الدكان إلى حالة المحذوف؟")) {
+                try {
+                    requireCloud();
+                    checkDbError(await sb.from('shops').update({ status:'deleted', deleted_at:new Date().toISOString() }).eq('id',shopId));
+                    appState.shops = appState.shops.filter(x => x.id !== shopId);
+                    render();
+                } catch(e) { alert('تعذر حذف الدكان: '+(e.message||'خطأ في الصلاحيات أو الاتصال.')); }
+            }
+        }
+
+        render();
+        setConnectionState('loading','جاري تهيئة الاتصال بقاعدة البيانات...');
+        initCloudSync();
+    </script>
+</body>
+</html>
